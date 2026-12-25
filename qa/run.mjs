@@ -19,8 +19,8 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "tsubu:10.2.4.9:12.11,sei:13.2:14.10,fukai:16.1.6.56:1.15.3,gokai:0:2.5.3,dai:4.2:3.8.1,shou:2:0.1.3,chaku:b:3.0.2,ji:7.0:5.13.8;ryo:2.2.5.5.6:1.0,sei:13.2:1.14,gokai:1:1.0.2,tsuyo:b2:2.4.1,chaku:a1:1.2.0,dai:4.1:3.1.5,sei2:14.2:13.11.10,tsubu2:11.1.1.32:12.13.2;ryo:2.2.8.8.6:1.0,tsubu:11.1.2.8:12.10,fukai:16.1.12.53:3.15.1,kaze:6.0:7.5.9,ji:7.2:5.13.6,dai:4.2:3.0.5,sei2:14.1:13.10.12,tsubu2:11.0.4.8:12.13.2";
-const PINQ = "1d61f8c021047345"; // 公開の日からの問題文・選び肢の並び・答え・2段目の印（sha256 の頭16字）
+const PINS = "tsubu:10.2.4.9:12.11,sei:13.2:14.10,fukai:16.1.6.56:1.15.3,gokai:0:2.5.3,dai:4.2:3.8.1,shou:2:0.1.3,chaku:b:3.0.2,ji:7.0:5.14.2;ryo:2.2.5.5.6:1.0,sei:13.2:1.14,gokai:1:1.0.2,tsuyo:b2:2.4.1,chaku:a1:1.2.0,dai:4.1:3.1.5,sei2:14.2:13.11.10,tsubu2:11.1.1.32:12.13.2;ryo:2.2.8.8.6:1.0,tsubu:11.1.2.8:12.10,fukai:16.1.12.53:3.15.1,kaze:6.0:7.9.10,ji:7.2:5.2.13,dai:4.2:3.0.5,sei2:14.1:13.10.12,tsubu2:11.0.4.8:12.13.2";
+const PINQ = "25fa4f32702bf9dd"; // 公開の日からの問題文・選び肢の並び・答え・2段目の印（sha256 の頭16字）
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // 雪の用語の表（ゲームとは別に書いた表。data.js の答えがこれと合うかを見る）
 // 出典：気象庁「予報用語」降水に関する用語（2026-12-23・12-25 に読んだ）。強い雪＝降雪量がおよそ3cm/h以上・弱い雪＝およそ1cm/hに達しない・小雪＝数時間降り続いても降水量として1mmに達しない・あられ＝直径5mm未満・ひょう＝直径5mm以上
@@ -45,8 +45,8 @@ const ansOf = (id, q) => {
 };
 // 2段目が出る種類（降る量・ふつう・むずかしいの用語の問題）
 const TWO = new Set(["ryo", "kaze", "fukai", "dai", "ji", "sei2", "tsubu2"]);
-// ふぶきの中に猛ふぶき・暴風雪がふくまれるので、答えが決まらなくなる組は同じ問いの選び肢に並べない
-const CLASH = { ふぶき: ["猛ふぶき", "暴風雪"], 猛ふぶき: ["暴風雪"], 暴風雪: ["ふぶき", "猛ふぶき"] };
+// ふぶきの中に猛ふぶき・暴風雪がふくまれるので、答えが決まらなくなる。この3つは選び肢に合わせて1つまで（答えを含めて）
+const TRIO = ["ふぶき", "猛ふぶき", "暴風雪"];
 // まぎらわしい相手（むずかしいは必ず選び肢に入る）
 const PAIR = { 大雪: "豪雪", 豪雪: "大雪", 地ふぶき: "ふぶき", ホワイトアウト: "暴風雪", 乾いた雪: "湿り雪", 湿り雪: "乾いた雪", あられ: "ひょう", ひょう: "あられ" };
 // 決まりの問題の答え（tsuyo・chaku は問いの言葉で決まる）
@@ -76,7 +76,7 @@ const SRC_RE = /^https:\/\/www\.jma\.go\.jp\/jma\/kishou\/know\/yougo_hp\/kousui
           const g = TWO.has(k.id) ? groupOf(e.a) : null;
           if (P.grp !== g) why.push("2段目が仲間の表とちがう（やさしいと決まりの問題は2段目なし）");
           if (k.lv === 2 && PAIR[P.ans] && !P.opts.includes(PAIR[P.ans])) why.push("むずかしいのに、まぎらわしい相手が無い");
-          if (CLASH[P.ans] && P.opts.some((o) => CLASH[P.ans].includes(o))) why.push("答えが決まらなくなる組が選び肢に並ぶ");
+          if (P.opts.filter((o) => TRIO.includes(o)).length > 1) why.push("ふぶき・猛ふぶき・暴風雪が選び肢に2つ以上並ぶ");
         }
         if (P.q.includes(P.ans)) why.push("問いに答えの言葉が出ている");
         if (P.grp && GNAME.some((g) => P.q.includes(g))) why.push("問いに2段目のわけが出ている");
